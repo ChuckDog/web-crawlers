@@ -1,0 +1,2209 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Crawler - 前端爬虫工具</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css"
+      rel="stylesheet"
+    />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- Tailwind 配置 -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: "#1a365d",
+              secondary: "#2a4365",
+              accent: "#3182ce",
+              danger: "#e53e3e",
+              success: "#38a169",
+              neutral: "#f7fafc",
+              "neutral-dark": "#e2e8f0",
+              "text-primary": "#2d3748",
+              "text-secondary": "#4a5568",
+            },
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+            },
+            boxShadow: {
+              card: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+              "card-hover":
+                "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+            },
+          },
+        },
+      };
+    </script>
+    <style type="text/tailwindcss">
+      @layer utilities {
+        .content-auto {
+          content-visibility: auto;
+        }
+        .transition-all-300 {
+          transition: all 300ms ease-in-out;
+        }
+        .scrollbar-thin {
+          scrollbar-width: thin;
+        }
+        .scrollbar-thin::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+          background: #f1f1f1;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+          background: #888;
+          border-radius: 3px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+          background: #555;
+        }
+      }
+    </style>
+    <style>
+      /* 自定义进度条样式 */
+      .progress-container {
+        width: 100%;
+        height: 8px;
+        background-color: #e2e8f0;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        height: 100%;
+        background-color: #3182ce;
+        border-radius: 4px;
+        transition: width 0.3s ease-in-out;
+      }
+
+      /* 动画效果 */
+      @keyframes pulse {
+        0% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+
+      .animate-pulse {
+        animation: pulse 1.5s infinite;
+      }
+
+      /* 卡片悬停效果 */
+      .result-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+
+      .result-card:hover {
+        transform: translateY(-2px);
+      }
+    </style>
+  </head>
+  <body class="bg-gray-100 min-h-screen font-sans text-text-primary">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+      <!-- 顶部标题栏 -->
+      <header class="mb-8 text-center">
+        <h1 class="text-3xl font-bold text-primary mb-2">
+          <i class="fa fa-search mr-2"></i>Web Crawler
+        </h1>
+        <p class="text-text-secondary">前端网页内容爬取工具</p>
+      </header>
+
+      <!-- 主要内容区 -->
+      <div class="bg-white rounded-lg shadow-card overflow-hidden">
+        <div class="flex flex-col lg:flex-row">
+          <!-- 左侧控制面板 -->
+          <div class="w-full lg:w-1/4 bg-primary text-white p-6">
+            <div class="mb-6">
+              <h2 class="text-xl font-semibold mb-4">爬取控制</h2>
+
+              <!-- URL输入方式选择 -->
+              <div class="mb-4">
+                <div class="flex space-x-2 mb-2">
+                  <button
+                    id="singleUrlBtn"
+                    class="flex-1 bg-accent hover:bg-blue-600 text-white py-1 px-3 rounded-md text-sm transition-all-300"
+                  >
+                    单个URL
+                  </button>
+                  <button
+                    id="batchUrlBtn"
+                    class="flex-1 bg-secondary hover:bg-gray-700 text-white py-1 px-3 rounded-md text-sm transition-all-300"
+                  >
+                    批量URL
+                  </button>
+                </div>
+              </div>
+
+              <!-- 单个URL输入 -->
+              <div id="singleUrlInput" class="mb-4">
+                <label for="urlInput" class="block text-sm font-medium mb-2"
+                  >目标URL</label
+                >
+                <div class="relative">
+                  <span
+                    class="absolute inset-y-0 left-0 flex items-center pl-3"
+                  >
+                    <i class="fa fa-globe text-gray-300"></i>
+                  </span>
+                  <input
+                    type="url"
+                    id="urlInput"
+                    placeholder="https://example.com"
+                    class="w-full pl-10 pr-4 py-2 rounded-md bg-secondary text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-accent"
+                    required
+                  />
+                </div>
+              </div>
+
+              <!-- 批量URL输入 -->
+              <div id="batchUrlInput" class="mb-4 hidden">
+                <label
+                  for="batchUrlsTextarea"
+                  class="block text-sm font-medium mb-2"
+                  >批量URL（每行一个）</label
+                >
+                <div class="relative">
+                  <span
+                    class="absolute inset-y-0 left-0 flex items-center pl-3"
+                  >
+                    <i class="fa fa-list text-gray-300"></i>
+                  </span>
+                  <textarea
+                    id="batchUrlsTextarea"
+                    rows="6"
+                    placeholder="https://example.com&#10;https://github.com&#10;https://google.com"
+                    class="w-full pl-10 pr-4 py-2 rounded-md bg-secondary text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-accent scrollbar-thin"
+                  ></textarea>
+                </div>
+                <div class="flex justify-between mt-1 text-xs text-gray-300">
+                  <span id="urlCount">0 个URL</span>
+                  <span id="validUrlCount">0 个有效URL</span>
+                </div>
+              </div>
+
+              <!-- 爬取选项 -->
+              <div class="mb-6">
+                <h3 class="text-sm font-medium mb-2">爬取选项</h3>
+                <div class="space-y-2">
+                  <div class="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="extractLinks"
+                      class="mr-2"
+                      checked
+                    />
+                    <label for="extractLinks" class="text-sm">提取链接</label>
+                  </div>
+                  <div class="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="extractImages"
+                      class="mr-2"
+                      checked
+                    />
+                    <label for="extractImages" class="text-sm">提取图片</label>
+                  </div>
+                  <div class="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="extractMeta"
+                      class="mr-2"
+                      checked
+                    />
+                    <label for="extractMeta" class="text-sm">提取元数据</label>
+                  </div>
+                  <div class="flex items-center">
+                    <input type="checkbox" id="useProxy" class="mr-2" checked />
+                    <label for="useProxy" class="text-sm">使用CORS代理</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 控制按钮 -->
+              <div class="flex space-x-2">
+                <button
+                  id="startBtn"
+                  class="flex-1 bg-accent hover:bg-blue-600 text-white py-2 px-4 rounded-md transition-all-300 flex items-center justify-center"
+                >
+                  <i class="fa fa-play mr-2"></i>开始爬取
+                </button>
+                <button
+                  id="stopBtn"
+                  class="flex-1 bg-danger hover:bg-red-600 text-white py-2 px-4 rounded-md transition-all-300 flex items-center justify-center"
+                  disabled
+                >
+                  <i class="fa fa-stop mr-2"></i>停止
+                </button>
+              </div>
+            </div>
+
+            <!-- 爬取状态 -->
+            <div class="mb-6">
+              <h2 class="text-xl font-semibold mb-4">爬取状态</h2>
+              <div class="bg-secondary rounded-md p-4">
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-sm">状态:</span>
+                  <span
+                    id="statusText"
+                    class="text-sm font-medium text-green-300"
+                    >就绪</span
+                  >
+                </div>
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-sm">进度:</span>
+                  <span id="progressText" class="text-sm font-medium">0%</span>
+                </div>
+                <div class="progress-container">
+                  <div
+                    id="progressBar"
+                    class="progress-bar"
+                    style="width: 0%"
+                  ></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 导出选项 -->
+            <div>
+              <h2 class="text-xl font-semibold mb-4">导出数据</h2>
+              <div class="space-y-2">
+                <button
+                  id="exportJsonBtn"
+                  class="w-full bg-secondary hover:bg-gray-700 text-white py-2 px-4 rounded-md transition-all-300 flex items-center justify-center"
+                  disabled
+                >
+                  <i class="fa fa-download mr-2"></i>导出JSON
+                </button>
+                <button
+                  id="copyTextBtn"
+                  class="w-full bg-secondary hover:bg-gray-700 text-white py-2 px-4 rounded-md transition-all-300 flex items-center justify-center"
+                  disabled
+                >
+                  <i class="fa fa-copy mr-2"></i>复制文本
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧结果展示区 -->
+          <div class="w-full lg:w-3/4 p-6">
+            <div class="flex justify-between items-center mb-6">
+              <h2 class="text-xl font-semibold text-primary">爬取结果</h2>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                  <i class="fa fa-search text-gray-400"></i>
+                </span>
+                <input
+                  type="text"
+                  id="searchInput"
+                  placeholder="搜索结果..."
+                  class="pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                />
+              </div>
+            </div>
+
+            <!-- 结果标签页 -->
+            <div class="mb-6 border-b border-gray-200">
+              <ul class="flex flex-wrap -mb-px" id="resultTabs" role="tablist">
+                <li class="mr-2" role="presentation">
+                  <button
+                    class="inline-block py-2 px-4 text-primary border-b-2 border-accent font-medium"
+                    id="links-tab"
+                    data-tab="links"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                  >
+                    链接
+                    <span
+                      id="linksCount"
+                      class="ml-1 bg-accent text-white text-xs px-2 py-1 rounded-full"
+                      >0</span
+                    >
+                  </button>
+                </li>
+                <li class="mr-2" role="presentation">
+                  <button
+                    class="inline-block py-2 px-4 text-text-secondary border-b-2 border-transparent font-medium hover:text-primary hover:border-gray-300"
+                    id="images-tab"
+                    data-tab="images"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    图片
+                    <span
+                      id="imagesCount"
+                      class="ml-1 bg-gray-300 text-text-secondary text-xs px-2 py-1 rounded-full"
+                      >0</span
+                    >
+                  </button>
+                </li>
+                <li class="mr-2" role="presentation">
+                  <button
+                    class="inline-block py-2 px-4 text-text-secondary border-b-2 border-transparent font-medium hover:text-primary hover:border-gray-300"
+                    id="meta-tab"
+                    data-tab="meta"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    元数据
+                    <span
+                      id="metaCount"
+                      class="ml-1 bg-gray-300 text-text-secondary text-xs px-2 py-1 rounded-full"
+                      >0</span
+                    >
+                  </button>
+                </li>
+                <li role="presentation">
+                  <button
+                    class="inline-block py-2 px-4 text-text-secondary border-b-2 border-transparent font-medium hover:text-primary hover:border-gray-300"
+                    id="raw-tab"
+                    data-tab="raw"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    原始HTML
+                  </button>
+                </li>
+                <li role="presentation">
+                  <button
+                    class="inline-block py-2 px-4 text-text-secondary border-b-2 border-transparent font-medium hover:text-primary hover:border-gray-300"
+                    id="batch-tab"
+                    data-tab="batch"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    批量结果
+                    <span
+                      id="batchCount"
+                      class="ml-1 bg-gray-300 text-text-secondary text-xs px-2 py-1 rounded-full"
+                      >0</span
+                    >
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <!-- 结果内容区 -->
+            <div class="tab-content">
+              <!-- 链接结果 -->
+              <div id="links-content" class="tab-pane active">
+                <div
+                  id="linksLoading"
+                  class="hidden flex justify-center items-center py-10"
+                >
+                  <div
+                    class="animate-spin rounded-full h-10 w-10 border-b-2 border-accent"
+                  ></div>
+                </div>
+                <div
+                  id="linksEmpty"
+                  class="flex justify-center items-center py-10 text-text-secondary"
+                >
+                  <p>尚未爬取任何链接数据</p>
+                </div>
+                <div
+                  id="linksResults"
+                  class="grid grid-cols-1 md:grid-cols-2 gap-4 hidden"
+                >
+                  <!-- 链接结果将通过JavaScript动态添加 -->
+                </div>
+              </div>
+
+              <!-- 图片结果 -->
+              <div id="images-content" class="tab-pane hidden">
+                <div
+                  id="imagesLoading"
+                  class="hidden flex justify-center items-center py-10"
+                >
+                  <div
+                    class="animate-spin rounded-full h-10 w-10 border-b-2 border-accent"
+                  ></div>
+                </div>
+                <div
+                  id="imagesEmpty"
+                  class="flex justify-center items-center py-10 text-text-secondary"
+                >
+                  <p>尚未爬取任何图片数据</p>
+                </div>
+                <div
+                  id="imagesResults"
+                  class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 hidden"
+                >
+                  <!-- 图片结果将通过JavaScript动态添加 -->
+                </div>
+              </div>
+
+              <!-- 元数据结果 -->
+              <div id="meta-content" class="tab-pane hidden">
+                <div
+                  id="metaLoading"
+                  class="hidden flex justify-center items-center py-10"
+                >
+                  <div
+                    class="animate-spin rounded-full h-10 w-10 border-b-2 border-accent"
+                  ></div>
+                </div>
+                <div
+                  id="metaEmpty"
+                  class="flex justify-center items-center py-10 text-text-secondary"
+                >
+                  <p>尚未爬取任何元数据</p>
+                </div>
+                <div id="metaResults" class="bg-gray-50 rounded-lg p-6 hidden">
+                  <!-- 元数据结果将通过JavaScript动态添加 -->
+                </div>
+              </div>
+
+              <!-- 原始HTML结果 -->
+              <div id="raw-content" class="tab-pane hidden">
+                <div
+                  id="rawLoading"
+                  class="hidden flex justify-center items-center py-10"
+                >
+                  <div
+                    class="animate-spin rounded-full h-10 w-10 border-b-2 border-accent"
+                  ></div>
+                </div>
+                <div
+                  id="rawEmpty"
+                  class="flex justify-center items-center py-10 text-text-secondary"
+                >
+                  <p>尚未爬取任何HTML内容</p>
+                </div>
+                <div id="rawResults" class="hidden">
+                  <pre
+                    class="bg-gray-900 text-gray-100 p-4 rounded-md overflow-x-auto scrollbar-thin max-h-[600px]"
+                  ></pre>
+                </div>
+              </div>
+
+              <!-- 批量爬取结果 -->
+              <div id="batch-content" class="tab-pane hidden">
+                <div
+                  id="batchLoading"
+                  class="hidden flex justify-center items-center py-10"
+                >
+                  <div
+                    class="animate-spin rounded-full h-10 w-10 border-b-2 border-accent"
+                  ></div>
+                </div>
+                <div
+                  id="batchEmpty"
+                  class="flex justify-center items-center py-10 text-text-secondary"
+                >
+                  <p>尚未进行批量爬取</p>
+                </div>
+                <div id="batchResults" class="hidden">
+                  <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                      <h3 class="text-sm font-medium text-primary">爬取统计</h3>
+                      <div class="flex space-x-4">
+                        <div class="text-center">
+                          <p class="text-xs text-text-secondary">总URL数</p>
+                          <p id="totalUrlsCount" class="text-lg font-semibold">
+                            0
+                          </p>
+                        </div>
+                        <div class="text-center">
+                          <p class="text-xs text-text-secondary">成功</p>
+                          <p
+                            id="successUrlsCount"
+                            class="text-lg font-semibold text-success"
+                          >
+                            0
+                          </p>
+                        </div>
+                        <div class="text-center">
+                          <p class="text-xs text-text-secondary">失败</p>
+                          <p
+                            id="failedUrlsCount"
+                            class="text-lg font-semibold text-danger"
+                          >
+                            0
+                          </p>
+                        </div>
+                        <div class="text-center">
+                          <p class="text-xs text-text-secondary">有效率</p>
+                          <p id="successRate" class="text-lg font-semibold">
+                            0%
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="overflow-x-auto scrollbar-thin">
+                    <table class="min-w-full divide-y divide-gray-200">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider"
+                          >
+                            URL
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider"
+                          >
+                            状态
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider"
+                          >
+                            响应时间
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider"
+                          >
+                            链接数
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider"
+                          >
+                            图片数
+                          </th>
+                          <th
+                            scope="col"
+                            class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider"
+                          >
+                            操作
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody
+                        id="batchTableBody"
+                        class="bg-white divide-y divide-gray-200"
+                      >
+                        <!-- 批量爬取结果将通过JavaScript动态添加 -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部信息 -->
+      <footer class="mt-8 text-center text-text-secondary text-sm">
+        <p>© 2025 Web Crawler - 前端爬虫工具 | 仅供学习和研究使用</p>
+        <p class="mt-1">使用前请确保您有权爬取目标网站的内容</p>
+      </footer>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+      // 全局变量
+      let isCrawling = false;
+      let crawlAbortController = null;
+      let crawlResults = {
+        links: [],
+        images: [],
+        meta: {},
+        rawHtml: "",
+      };
+      let batchCrawlResults = [];
+      let currentInputMode = "single"; // 'single' 或 'batch'
+
+      // CORS代理服务列表
+      const corsProxies = [
+        "https://proxy.cors.sh/",
+        "https://cors.bridged.cc/",
+        "https://corsproxy.io/",
+      ];
+
+      // 当前使用的代理索引
+      let currentProxyIndex = 0;
+
+      // DOM元素
+      const urlInput = document.getElementById("urlInput");
+      const startBtn = document.getElementById("startBtn");
+      const stopBtn = document.getElementById("stopBtn");
+      const statusText = document.getElementById("statusText");
+      const progressBar = document.getElementById("progressBar");
+      const progressText = document.getElementById("progressText");
+      const exportJsonBtn = document.getElementById("exportJsonBtn");
+      const copyTextBtn = document.getElementById("copyTextBtn");
+      const searchInput = document.getElementById("searchInput");
+      const resultTabs = document.querySelectorAll("#resultTabs button");
+
+      // 批量URL相关元素
+      const singleUrlBtn = document.getElementById("singleUrlBtn");
+      const batchUrlBtn = document.getElementById("batchUrlBtn");
+      const singleUrlInput = document.getElementById("singleUrlInput");
+      const batchUrlInput = document.getElementById("batchUrlInput");
+      const batchUrlsTextarea = document.getElementById("batchUrlsTextarea");
+      const urlCount = document.getElementById("urlCount");
+      const validUrlCount = document.getElementById("validUrlCount");
+
+      // 批量结果相关元素
+      const batchCount = document.getElementById("batchCount");
+      const totalUrlsCount = document.getElementById("totalUrlsCount");
+      const successUrlsCount = document.getElementById("successUrlsCount");
+      const failedUrlsCount = document.getElementById("failedUrlsCount");
+      const successRate = document.getElementById("successRate");
+      const batchTableBody = document.getElementById("batchTableBody");
+      const batchLoading = document.getElementById("batchLoading");
+      const batchEmpty = document.getElementById("batchEmpty");
+      const batchResults = document.getElementById("batchResults");
+
+      // 结果区域元素
+      const tabPanes = document.querySelectorAll(".tab-pane");
+      const linksResults = document.getElementById("linksResults");
+      const imagesResults = document.getElementById("imagesResults");
+      const metaResults = document.getElementById("metaResults");
+      const rawResults = document
+        .getElementById("rawResults")
+        .querySelector("pre");
+
+      // 空状态元素
+      const linksEmpty = document.getElementById("linksEmpty");
+      const imagesEmpty = document.getElementById("imagesEmpty");
+      const metaEmpty = document.getElementById("metaEmpty");
+      const rawEmpty = document.getElementById("rawEmpty");
+
+      // 加载状态元素
+      const linksLoading = document.getElementById("linksLoading");
+      const imagesLoading = document.getElementById("imagesLoading");
+      const metaLoading = document.getElementById("metaLoading");
+      const rawLoading = document.getElementById("rawLoading");
+
+      // 计数元素
+      const linksCount = document.getElementById("linksCount");
+      const imagesCount = document.getElementById("imagesCount");
+      const metaCount = document.getElementById("metaCount");
+
+      // 爬取选项
+      const extractLinks = document.getElementById("extractLinks");
+      const extractImages = document.getElementById("extractImages");
+      const extractMeta = document.getElementById("extractMeta");
+      const useProxy = document.getElementById("useProxy");
+
+      // 初始化
+      document.addEventListener("DOMContentLoaded", () => {
+        // 设置默认URL
+        urlInput.value = "https://example.com";
+
+        // 绑定事件
+        startBtn.addEventListener("click", startCrawl);
+        stopBtn.addEventListener("click", stopCrawl);
+        exportJsonBtn.addEventListener("click", exportJson);
+        copyTextBtn.addEventListener("click", copyText);
+        searchInput.addEventListener("input", filterResults);
+
+        // 批量URL相关事件
+        singleUrlBtn.addEventListener("click", () => switchInputMode("single"));
+        batchUrlBtn.addEventListener("click", () => switchInputMode("batch"));
+        batchUrlsTextarea.addEventListener("input", updateUrlCount);
+
+        // 标签页切换
+        resultTabs.forEach((tab) => {
+          tab.addEventListener("click", () => {
+            // 移除所有标签页的活动状态
+            resultTabs.forEach((t) => {
+              t.classList.remove("text-primary", "border-accent");
+              t.classList.add("text-text-secondary", "border-transparent");
+              t.setAttribute("aria-selected", "false");
+            });
+
+            // 添加当前标签页的活动状态
+            tab.classList.remove("text-text-secondary", "border-transparent");
+            tab.classList.add("text-primary", "border-accent");
+            tab.setAttribute("aria-selected", "true");
+
+            // 隐藏所有内容区域
+            tabPanes.forEach((pane) => pane.classList.add("hidden"));
+
+            // 显示当前内容区域
+            const tabId = tab.getAttribute("data-tab");
+            document
+              .getElementById(`${tabId}-content`)
+              .classList.remove("hidden");
+
+            // 如果结果为空且正在爬取，显示加载状态
+            if (isCrawling) {
+              document
+                .getElementById(`${tabId}Loading`)
+                .classList.remove("hidden");
+            }
+          });
+        });
+
+        // 初始化URL计数
+        updateUrlCount();
+      });
+
+      // 开始爬取
+      async function startCrawl() {
+        // 根据当前输入模式获取URL列表
+        let urls = [];
+
+        if (currentInputMode === "single") {
+          // 单个URL模式
+          const url = urlInput.value.trim();
+          if (!url || !isValidUrl(url)) {
+            alert("请输入有效的URL");
+            return;
+          }
+          urls = [url];
+        } else {
+          // 批量URL模式
+          const text = batchUrlsTextarea.value.trim();
+          if (!text) {
+            alert("请输入至少一个URL");
+            return;
+          }
+
+          // 解析URL列表
+          urls = text
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line !== "")
+            .filter((url) => isValidUrl(url));
+
+          if (urls.length === 0) {
+            alert("没有有效的URL");
+            return;
+          }
+        }
+
+        // 重置结果
+        crawlResults = {
+          links: [],
+          images: [],
+          meta: {},
+          rawHtml: "",
+        };
+
+        // 如果是批量爬取，重置批量结果
+        if (currentInputMode === "batch") {
+          batchCrawlResults = [];
+          batchTableBody.innerHTML = "";
+          batchCount.textContent = "0";
+        }
+
+        // 更新UI状态
+        isCrawling = true;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusText.textContent = "爬取中...";
+        statusText.classList.remove("text-green-300");
+        statusText.classList.add("text-yellow-300", "animate-pulse");
+        progressBar.style.width = "0%";
+        progressText.textContent = "0%";
+
+        // 显示所有加载状态
+        [
+          linksLoading,
+          imagesLoading,
+          metaLoading,
+          rawLoading,
+          batchLoading,
+        ].forEach((el) => el.classList.remove("hidden"));
+        [linksEmpty, imagesEmpty, metaEmpty, rawEmpty, batchEmpty].forEach(
+          (el) => el.classList.add("hidden")
+        );
+        [
+          linksResults,
+          imagesResults,
+          metaResults,
+          rawResults.parentElement,
+          batchResults,
+        ].forEach((el) => el.classList.add("hidden"));
+
+        // 禁用导出按钮
+        exportJsonBtn.disabled = true;
+        copyTextBtn.disabled = true;
+
+        // 创建AbortController用于取消请求
+        crawlAbortController = new AbortController();
+
+        try {
+          if (currentInputMode === "single") {
+            // 单个URL爬取
+            await crawlSingleUrl(urls[0]);
+          } else {
+            // 批量URL爬取
+            await crawlBatchUrls(urls);
+          }
+
+          // 更新状态
+          statusText.textContent = "爬取完成";
+          statusText.classList.remove("text-yellow-300", "animate-pulse");
+          statusText.classList.add("text-green-300");
+
+          // 启用导出按钮
+          exportJsonBtn.disabled = false;
+          copyTextBtn.disabled = false;
+        } catch (error) {
+          if (error.name === "AbortError") {
+            statusText.textContent = "已取消";
+            statusText.classList.remove(
+              "text-yellow-300",
+              "text-green-300",
+              "animate-pulse"
+            );
+            statusText.classList.add("text-gray-300");
+          } else {
+            console.error("爬取错误:", error);
+            statusText.textContent = "爬取失败";
+            statusText.classList.remove(
+              "text-yellow-300",
+              "text-green-300",
+              "animate-pulse"
+            );
+            statusText.classList.add("text-red-300");
+
+            // 如果是批量爬取，仍然显示部分结果
+            if (currentInputMode === "batch" && batchCrawlResults.length > 0) {
+              displayBatchResults();
+            } else {
+              // 显示错误信息
+              alert(`爬取失败: ${error.message}`);
+            }
+          }
+        } finally {
+          // 重置状态
+          isCrawling = false;
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+          crawlAbortController = null;
+
+          // 隐藏所有加载状态
+          [
+            linksLoading,
+            imagesLoading,
+            metaLoading,
+            rawLoading,
+            batchLoading,
+          ].forEach((el) => el.classList.add("hidden"));
+
+          // 如果没有结果，显示空状态
+          if (currentInputMode === "single") {
+            if (crawlResults.links.length === 0) {
+              linksEmpty.classList.remove("hidden");
+            }
+            if (crawlResults.images.length === 0) {
+              imagesEmpty.classList.remove("hidden");
+            }
+            if (Object.keys(crawlResults.meta).length === 0) {
+              metaEmpty.classList.remove("hidden");
+            }
+            if (!crawlResults.rawHtml) {
+              rawEmpty.classList.remove("hidden");
+            }
+          } else {
+            if (batchCrawlResults.length === 0) {
+              batchEmpty.classList.remove("hidden");
+            }
+          }
+        }
+      }
+
+      // 单个URL爬取
+      async function crawlSingleUrl(url) {
+        try {
+          // 更新进度
+          updateProgress(10, "正在准备爬取...");
+
+          // 获取页面内容
+          const html = await fetchPageContent(
+            url,
+            crawlAbortController.signal,
+            useProxy.checked
+          );
+          crawlResults.rawHtml = html;
+
+          // 更新进度
+          updateProgress(30, "正在解析页面...");
+
+          // 解析页面内容
+          await parsePageContent(html, url);
+
+          // 更新进度
+          updateProgress(80, "正在整理结果...");
+
+          // 显示结果
+          displayResults();
+
+          // 更新进度
+          updateProgress(100, "爬取完成");
+        } catch (error) {
+          throw error;
+        }
+      }
+
+      // 批量URL爬取
+      async function crawlBatchUrls(urls) {
+        const totalUrls = urls.length;
+        let completedUrls = 0;
+        let successCount = 0;
+
+        // 更新批量结果计数
+        batchCount.textContent = totalUrls;
+        totalUrlsCount.textContent = totalUrls;
+
+        // 切换到批量结果标签页
+        document.getElementById("batch-tab").click();
+
+        // 遍历URL列表
+        for (const url of urls) {
+          if (crawlAbortController.signal.aborted) {
+            throw new Error("爬取已取消");
+          }
+
+          // 创建单个URL的AbortController
+          const urlAbortController = new AbortController();
+
+          // 监听全局取消信号
+          const abortListener = () => {
+            urlAbortController.abort();
+          };
+          crawlAbortController.signal.addEventListener("abort", abortListener);
+
+          // 记录开始时间
+          const startTime = performance.now();
+
+          try {
+            // 更新进度
+            const progress = Math.round((completedUrls / totalUrls) * 100);
+            updateProgress(
+              progress,
+              `正在爬取 ${url} (${completedUrls + 1}/${totalUrls})`
+            );
+
+            // 获取页面内容
+            const html = await fetchPageContent(
+              url,
+              urlAbortController.signal,
+              useProxy.checked
+            );
+
+            // 记录结束时间
+            const endTime = performance.now();
+            const responseTime = Math.round(endTime - startTime);
+
+            // 解析页面内容
+            const urlResults = {
+              links: [],
+              images: [],
+              meta: {},
+              rawHtml: html,
+            };
+
+            // 创建DOMParser
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, "text/html");
+
+            // 解析元数据
+            if (extractMeta.checked) {
+              // 获取标题
+              urlResults.meta.title = doc.title || "";
+
+              // 获取元标签
+              const metaTags = doc.querySelectorAll("meta");
+              urlResults.meta.metaTags = Array.from(metaTags).map((tag) => {
+                const name =
+                  tag.getAttribute("name") ||
+                  tag.getAttribute("property") ||
+                  tag.getAttribute("http-equiv") ||
+                  "";
+                const content = tag.getAttribute("content") || "";
+                return { name, content };
+              });
+
+              // 获取描述
+              const descriptionTag =
+                doc.querySelector('meta[name="description"]') ||
+                doc.querySelector('meta[property="og:description"]');
+              urlResults.meta.description = descriptionTag
+                ? descriptionTag.getAttribute("content") || ""
+                : "";
+
+              // 获取关键词
+              const keywordsTag = doc.querySelector('meta[name="keywords"]');
+              urlResults.meta.keywords = keywordsTag
+                ? keywordsTag.getAttribute("content") || ""
+                : "";
+
+              // 获取语言
+              urlResults.meta.language = doc.documentElement.lang || "";
+            }
+
+            // 解析链接
+            if (extractLinks.checked) {
+              const links = doc.querySelectorAll("a[href]");
+              const uniqueLinks = new Set();
+
+              links.forEach((link) => {
+                const href = link.getAttribute("href");
+                const text = link.textContent.trim();
+                const title = link.getAttribute("title") || "";
+
+                // 忽略空链接和锚点链接
+                if (
+                  !href ||
+                  href.startsWith("#") ||
+                  href.startsWith("javascript:")
+                ) {
+                  return;
+                }
+
+                // 解析绝对URL
+                let absoluteUrl;
+                try {
+                  absoluteUrl = new URL(href, url).href;
+                } catch (error) {
+                  console.warn(`无效的URL: ${href}`, error);
+                  return;
+                }
+
+                // 忽略重复链接
+                if (uniqueLinks.has(absoluteUrl)) {
+                  return;
+                }
+                uniqueLinks.add(absoluteUrl);
+
+                // 添加到结果
+                urlResults.links.push({
+                  url: absoluteUrl,
+                  text: text || absoluteUrl,
+                  title: title,
+                });
+              });
+            }
+
+            // 解析图片
+            if (extractImages.checked) {
+              const images = doc.querySelectorAll("img[src]");
+              const uniqueImages = new Set();
+
+              images.forEach((img) => {
+                const src = img.getAttribute("src");
+                const alt = img.getAttribute("alt") || "";
+                const title = img.getAttribute("title") || "";
+
+                // 忽略空src
+                if (!src) {
+                  return;
+                }
+
+                // 解析绝对URL
+                let absoluteUrl;
+                try {
+                  absoluteUrl = new URL(src, url).href;
+                } catch (error) {
+                  console.warn(`无效的图片URL: ${src}`, error);
+                  return;
+                }
+
+                // 忽略重复图片
+                if (uniqueImages.has(absoluteUrl)) {
+                  return;
+                }
+                uniqueImages.add(absoluteUrl);
+
+                // 添加到结果
+                urlResults.images.push({
+                  url: absoluteUrl,
+                  alt: alt,
+                  title: title,
+                });
+              });
+            }
+
+            // 添加到批量结果
+            batchCrawlResults.push({
+              url: url,
+              status: "success",
+              responseTime: responseTime,
+              results: urlResults,
+            });
+
+            successCount++;
+          } catch (error) {
+            if (error.name === "AbortError") {
+              throw error;
+            }
+
+            console.error(`爬取 ${url} 失败:`, error);
+
+            // 添加到批量结果
+            batchCrawlResults.push({
+              url: url,
+              status: "failed",
+              error: error.message,
+              responseTime: 0,
+            });
+          } finally {
+            // 移除取消监听器
+            crawlAbortController.signal.removeEventListener(
+              "abort",
+              abortListener
+            );
+
+            // 更新计数
+            completedUrls++;
+
+            // 更新进度
+            const progress = Math.round((completedUrls / totalUrls) * 100);
+            updateProgress(progress, `已完成 ${completedUrls}/${totalUrls}`);
+
+            // 更新批量结果显示
+            displayBatchResults();
+          }
+
+          // 如果不是最后一个URL，添加延迟避免被封禁
+          if (completedUrls < totalUrls) {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+        }
+
+        // 更新进度为100%
+        updateProgress(100, "批量爬取完成");
+
+        // 更新统计信息
+        successUrlsCount.textContent = successCount;
+        failedUrlsCount.textContent = totalUrls - successCount;
+        const rate =
+          totalUrls > 0 ? Math.round((successCount / totalUrls) * 100) : 0;
+        successRate.textContent = `${rate}%`;
+      }
+
+      // 显示批量爬取结果
+      function displayBatchResults() {
+        // 隐藏空状态，显示结果
+        batchEmpty.classList.add("hidden");
+        batchResults.classList.remove("hidden");
+
+        // 更新统计信息
+        const totalUrls = batchCrawlResults.length;
+        const successCount = batchCrawlResults.filter(
+          (result) => result.status === "success"
+        ).length;
+        const failedCount = totalUrls - successCount;
+        const rate =
+          totalUrls > 0 ? Math.round((successCount / totalUrls) * 100) : 0;
+
+        totalUrlsCount.textContent = totalUrls;
+        successUrlsCount.textContent = successCount;
+        failedUrlsCount.textContent = failedCount;
+        successRate.textContent = `${rate}%`;
+
+        // 清空表格表格
+        batchTableBody.innerHTML = "";
+
+        // 添加结果行
+        batchCrawlResults.forEach((result, index) => {
+          const row = document.createElement("tr");
+
+          // URL列
+          const urlCell = document.createElement("td");
+          urlCell.className = "px-6 py-4 whitespace-nowrap";
+          urlCell.innerHTML = `
+                    <div class="text-sm font-medium text-primary truncate max-w-xs">${result.url}</div>
+                `;
+          row.appendChild(urlCell);
+
+          // 状态列
+          const statusCell = document.createElement("td");
+          statusCell.className = "px-6 py-4 whitespace-nowrap";
+
+          if (result.status === "success") {
+            statusCell.innerHTML = `
+                        <span class="px-2 inline-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                            成功
+                        </span>
+                    `;
+          } else {
+            statusCell.innerHTML = `
+                        <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                            失败
+                        </span>
+                        <div class="text-xs text-text-secondary mt-1">${
+                          result.error || "未知错误"
+                        }</div>
+                    `;
+          }
+          row.appendChild(statusCell);
+
+          // 响应时间列
+          const timeCell = document.createElement("td");
+          timeCell.className =
+            "px-6 py-4 whitespace-nowrap text-sm text-text-secondary";
+          timeCell.textContent =
+            result.responseTime > 0 ? `${result.responseTime}ms` : "-";
+          row.appendChild(timeCell);
+
+          // 链接数列
+          const linksCell = document.createElement("td");
+          linksCell.className =
+            "px-6 py-4 whitespace-nowrap text-sm text-text-secondary";
+          linksCell.textContent =
+            result.status === "success" ? result.results.links.length : "-";
+          row.appendChild(linksCell);
+
+          // 图片数列
+          const imagesCell = document.createElement("td");
+          imagesCell.className =
+            "px-6 py-4 whitespace-nowrap text-sm text-text-secondary";
+          imagesCell.textContent =
+            result.status === "success" ? result.results.images.length : "-";
+          row.appendChild(imagesCell);
+
+          // 操作列
+          const actionCell = document.createElement("td");
+          actionCell.className =
+            "px-6 py-4 whitespace-nowrap text-sm font-medium";
+
+          if (result.status === "success") {
+            actionCell.innerHTML = `
+                        <button class="text-accent hover:text-blue-800 view-details-btn" data-index="${index}">
+                            查看详情
+                        </button>
+                    `;
+          } else {
+            actionCell.innerHTML = `
+                        <button class="text-accent hover:text-blue-800 retry-btn" data-index="${index}">
+                            重试
+                        </button>
+                    `;
+          }
+
+          row.appendChild(actionCell);
+          batchTableBody.appendChild(row);
+        });
+
+        // 绑定按钮事件
+        document.querySelectorAll(".view-details-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const index = parseInt(btn.getAttribute("data-index"));
+            viewBatchUrlDetails(index);
+          });
+        });
+
+        document.querySelectorAll(".retry-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const index = parseInt(btn.getAttribute("data-index"));
+            retryBatchUrl(index);
+          });
+        });
+      }
+
+      // 查看批量爬取详情
+      function viewBatchUrlDetails(index) {
+        const result = batchCrawlResults[index];
+        if (!result || result.status !== "success") {
+          return;
+        }
+
+        // 更新单个爬取结果
+        crawlResults = result.results;
+
+        // 显示结果
+        displayResults();
+
+        // 切换到链接标签页
+        document.getElementById("links-tab").click();
+      }
+
+      // 重试批量URL爬取
+      async function retryBatchUrl(index) {
+        const result = batchCrawlResults[index];
+        if (!result) {
+          return;
+        }
+
+        const url = result.url;
+
+        // 创建AbortController
+        const urlAbortController = new AbortController();
+
+        try {
+          // 更新状态
+          batchCrawlResults[index].status = "processing";
+          batchTableBody.innerHTML = "";
+          displayBatchResults();
+
+          // 记录开始时间
+          const startTime = performance.now();
+
+          // 获取页面内容
+          const html = await fetchPageContent(
+            url,
+            urlAbortController.signal,
+            useProxy.checked
+          );
+
+          // 记录结束时间
+          const endTime = performance.now();
+          const responseTime = Math.round(endTime - startTime);
+
+          // 解析页面内容
+          const urlResults = {
+            links: [],
+            images: [],
+            meta: {},
+            rawHtml: html,
+          };
+
+          // 创建DOMParser
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(html, "text/html");
+
+          // 解析元数据
+          if (extractMeta.checked) {
+            // 获取标题
+            urlResults.meta.title = doc.title.title || "";
+
+            // 获取元标签
+            const metaTags = doc.querySelectorAll("meta");
+            urlResults.meta.metaTags = Array.from(metaTags).map((tag) => {
+              const name =
+                tag.getAttribute("name") ||
+                tag.getAttribute("property") ||
+                tag.getAttribute("http-equiv") ||
+                "";
+              const content = tag.getAttribute("content") || "";
+              return { name, content };
+            });
+
+            // 获取描述
+            const descriptionTag =
+              doc.querySelector('meta[name="description"]') ||
+              doc.querySelector('meta[property="og:description"]');
+            urlResults.meta.description = descriptionTag
+              ? descriptionTag.getAttribute("content") || ""
+              : "";
+
+            // 获取关键词
+            const keywordsTag = doc.querySelector('meta[name="keywords"]');
+            urlResults.meta.keywords = keywordsTag
+              ? keywordsTag.getAttribute("content") || ""
+              : "";
+
+            // 获取语言
+            urlResults.meta.language = doc.documentElement.lang || "";
+          }
+
+          // 解析链接
+          if (extractLinks.checked) {
+            const links = doc.querySelectorAll("a[href]");
+            const uniqueLinks = new Set();
+
+            links.forEach((link) => {
+              const href = link.getAttribute("href");
+              const text = link.textContent.trim();
+              const title = link.getAttribute("title") || "";
+
+              // 忽略空链接和锚点链接
+              if (
+                !href ||
+                href.startsWith("#") ||
+                href.startsWith("javascript:")
+              ) {
+                return;
+              }
+
+              // 解析绝对URL
+              let absoluteUrl;
+              try {
+                absoluteUrl = new URL(href, url).href;
+              } catch (error) {
+                console.warn(`无效的URL: ${href}`, error);
+                return;
+              }
+
+              // 忽略重复链接
+              if (uniqueLinks.has(absoluteUrl)) {
+                return;
+              }
+              uniqueLinks.add(absoluteUrl);
+
+              // 添加到结果
+              urlResults.links.push({
+                url: absoluteUrl,
+                text: text || absoluteUrl,
+                title: title,
+              });
+            });
+          }
+
+          // 解析图片
+          if (extractImages.checked) {
+            const images = doc.querySelectorAll("img[src]");
+            const uniqueImages = new Set();
+
+            images.forEach((img) => {
+              const src = img.getAttribute("src");
+              const alt = img.getAttribute("alt") || "";
+              const title = img.getAttribute("title") || "";
+
+              // 忽略空src
+              if (!src) {
+                return;
+              }
+
+              // 解析绝对URL
+              let absoluteUrl;
+              try {
+                absoluteUrl = new URL(src, url).href;
+              } catch (error) {
+                console.warn(`无效的图片URL: ${src}`, error);
+                return;
+              }
+
+              // 忽略重复图片
+              if (uniqueImages.has(absoluteUrl)) {
+                return;
+              }
+              uniqueImages.add(absoluteUrl);
+
+              // 添加到结果
+              urlResults.images.push({
+                url: absoluteUrl,
+                alt: alt,
+                title: title,
+              });
+            });
+          }
+
+          // 更新结果
+          batchCrawlResults[index] = {
+            url: url,
+            status: "success",
+            responseTime: responseTime,
+            results: urlResults,
+          };
+        } catch (error) {
+          console.error(`重试爬取 ${url} 失败:`, error);
+
+          // 更新结果
+          batchCrawlResults[index] = {
+            url: url,
+            status: "failed",
+            error: error.message,
+            responseTime: 0,
+          };
+        } finally {
+          // 更新批量结果显示
+          displayBatchResults();
+        }
+      }
+
+      // 停止爬取
+      function stopCrawl() {
+        if (crawlAbortController) {
+          crawlAbortController.abort();
+        }
+      }
+
+      // 获取页面内容
+      async function fetchPageContent(url, signal, useProxy) {
+        // 如果不使用代理，直接请求URL
+        if (!useProxy) {
+          try {
+            updateProgress(null, "不使用代理，直接请求...");
+
+            const response = await fetch(url, {
+              method: "GET",
+              signal: signal,
+              headers: {
+                "User-Agent":
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+              },
+            });
+
+            if (!response.ok) {
+              throw new Error(`HTTP错误: ${response.status}`);
+            }
+
+            return await response.text();
+          } catch (error) {
+            if (error.name === "AbortError") {
+              throw error; // 传播取消错误
+            }
+            console.warn(`直接请求 ${url} 失败: ${error.message}`);
+            throw new Error(`直接请求失败: ${error.message}`);
+          }
+        }
+
+        // 尝试使用不同的CORS代理
+        for (let i = 0; i < corsProxies.length; i++) {
+          const proxyUrl =
+            corsProxies[(currentProxyIndex + i) % corsProxies.length];
+          const fullUrl = `${proxyUrl}${url}`;
+
+          try {
+            updateProgress(null, `正在使用代理: ${proxyUrl.split("//")[1]}`);
+
+            const response = await fetch(fullUrl, {
+              method: "GET",
+              signal: signal,
+              headers: {
+                "User-Agent":
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+              },
+            });
+
+            if (!response.ok) {
+              throw new Error(`HTTP错误: ${response.status}`);
+            }
+
+            // 如果成功，更新当前代理索引
+            currentProxyIndex = (currentProxyIndex + i) % corsProxies.length;
+
+            return await response.text();
+          } catch (error) {
+            if (error.name === "AbortError") {
+              throw error; // 传播取消错误
+            }
+            console.warn(`使用代理 ${proxyUrl} 失败: ${error.message}`);
+
+            // 如果是最后一个代理，抛出错误
+            if (i === corsProxies.length - 1) {
+              throw new Error(
+                `所有CORS代理都无法访问目标URL: ${error.message}`
+              );
+            }
+          }
+        }
+      }
+
+      // 解析页面内容
+      async function parsePageContent(html, baseUrl) {
+        // 创建DOMParser
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, "text/html");
+
+        // 解析元数据
+        if (extractMeta.checked) {
+          parseMetaTags(doc);
+        }
+
+        // 解析链接
+        if (extractLinks.checked) {
+          parseLinks(doc, baseUrl);
+        }
+
+        // 解析图片
+        if (extractImages.checked) {
+          parseImages(doc, baseUrl);
+        }
+
+        // 更新进度
+        updateProgress(60, "正在提取数据...");
+      }
+
+      // 解析元数据
+      function parseMetaTags(doc) {
+        // 获取标题
+        crawlResults.meta.title = doc.title || "";
+
+        // 获取元标签
+        const metaTags = doc.querySelectorAll("meta");
+        crawlResults.meta.metaTags = Array.from(metaTags).map((tag) => {
+          const name =
+            tag.getAttribute("name") ||
+            tag.getAttribute("property") ||
+            tag.getAttribute("http-equiv") ||
+            "";
+          const content = tag.getAttribute("content") || "";
+          return { name, content };
+        });
+
+        // 获取描述
+        const descriptionTag =
+          doc.querySelector('meta[name="description"]') ||
+          doc.querySelector('meta[property="og:description"]');
+        crawlResults.meta.description = descriptionTag
+          ? descriptionTag.getAttribute("content") || ""
+          : "";
+
+        // 获取关键词
+        const keywordsTag = doc.querySelector('meta[name="keywords"]');
+        crawlResults.meta.keywords = keywordsTag
+          ? keywordsTag.getAttribute("content") || ""
+          : "";
+
+        // 获取语言
+        crawlResults.meta.language = doc.documentElement.lang || "";
+      }
+
+      // 解析链接
+      function parseLinks(doc, baseUrl) {
+        const links = doc.querySelectorAll("a[href]");
+        const uniqueLinks = new Set();
+
+        links.forEach((link) => {
+          const href = link.getAttribute("href");
+          const text = link.textContent.trim();
+          const title = link.getAttribute("title") || "";
+
+          // 忽略空链接和锚点链接
+          if (!href || href.startsWith("#") || href.startsWith("javascript:")) {
+            return;
+          }
+
+          // 解析绝对URL
+          let absoluteUrl;
+          try {
+            absoluteUrl = new URL(href, baseUrl).href;
+          } catch (error) {
+            console.warn(`无效的URL: ${href}`, error);
+            return;
+          }
+
+          // 忽略重复链接
+          if (uniqueLinks.has(absoluteUrl)) {
+            return;
+          }
+          uniqueLinks.add(absoluteUrl);
+
+          // 添加到结果
+          crawlResults.links.push({
+            url: absoluteUrl,
+            text: text || absoluteUrl,
+            title: title,
+          });
+        });
+      }
+
+      // 解析图片
+      function parseImages(doc, baseUrl) {
+        const images = doc.querySelectorAll("img[src]");
+        const uniqueImages = new Set();
+
+        images.forEach((img) => {
+          const src = img.getAttribute("src");
+          const alt = img.getAttribute("alt") || "";
+          const title = img.getAttribute("title") || "";
+
+          // 忽略空src
+          if (!src) {
+            return;
+          }
+
+          // 解析绝对URL
+          let absoluteUrl;
+          try {
+            absoluteUrl = new URL(src, baseUrl).href;
+          } catch (error) {
+            console.warn(`无效的图片URL: ${src}`, error);
+            return;
+          }
+
+          // 忽略重复图片
+          if (uniqueImages.has(absoluteUrl)) {
+            return;
+          }
+          uniqueImages.add(absoluteUrl);
+
+          // 添加到结果
+          crawlResults.images.push({
+            url: absoluteUrl,
+            alt: alt,
+            title: title,
+          });
+        });
+      }
+
+      // 显示结果
+      function displayResults() {
+        // 更新计数
+        linksCount.textContent = crawlResults.links.length;
+        imagesCount.textContent = crawlResults.images.length;
+        metaCount.textContent = Object.keys(crawlResults.meta).length;
+
+        // 显示链接结果
+        if (crawlResults.links.length > 0) {
+          linksEmpty.classList.add("hidden");
+          linksResults.classList.remove("hidden");
+          linksResults.innerHTML = "";
+
+          crawlResults.links.forEach((link) => {
+            const linkCard = document.createElement("div");
+            linkCard.className =
+              "result-card bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover";
+            linkCard.innerHTML = `
+                        <div class="flex items-start">
+                            <div class="flex-shrink-0 mr-3 text-accent">
+                                <i class="fa fa-link text-xl"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="text-sm font-medium text-primary truncate">${
+                                  link.text
+                                }</h3>
+                                <p class="text-xs text-text-secondary mt-1 truncate">${
+                                  link.url
+                                }</p>
+                                ${
+                                  link.title
+                                    ? `<p class="text-xs text-text-secondary mt-1 italic">${link.title}</p>`
+                                    : ""
+                                }
+                            </div>
+                        </div>
+                    `;
+            linksResults.appendChild(linkCard);
+          });
+        }
+
+        // 显示图片结果
+        if (crawlResults.images.length > 0) {
+          imagesEmpty.classList.add("hidden");
+          imagesResults.classList.remove("hidden");
+          imagesResults.innerHTML = "";
+
+          crawlResults.images.forEach((image) => {
+            const imageCard = document.createElement("div");
+            imageCard.className =
+              "result-card bg-white rounded-lg shadow-card overflow-hidden hover:shadow-card-hover";
+            imageCard.innerHTML = `
+                        <div class="relative aspect-w-16 aspect-h-9 bg-gray-100">
+                            <img src="${image.url}" alt="${
+              image.alt
+            }" class="object-cover w-full h-40">
+                        </div>
+                        <div class="p-3">
+                            <p class="text-xs text-text-secondary truncate">${
+                              image.url
+                            }</p>
+                            ${
+                              image.alt
+                                ? `<p class="text-xs text-text-secondary mt-1">Alt: ${image.alt}</p>`
+                                : ""
+                            }
+                            ${
+                              image.title
+                                ? `<p class="text-xs text-text-secondary mt-1">Title: ${image.title}</p>`
+                                : ""
+                            }
+                        </div>
+                    `;
+            imagesResults.appendChild(imageCard);
+          });
+        }
+
+        // 显示元数据结果
+        if (Object.keys(crawlResults.meta).length > 0) {
+          metaEmpty.classList.add("hidden");
+          metaResults.classList.remove("hidden");
+          metaResults.innerHTML = "";
+
+          // 添加标题
+          if (crawlResults.meta.title) {
+            const titleElement = document.createElement("div");
+            titleElement.className = "mb-4";
+            titleElement.innerHTML = `
+                        <h3 class="text-lg font-semibold text-primary">${crawlResults.meta.title}</h3>
+                    `;
+            metaResults.appendChild(titleElement);
+          }
+
+          // 添加描述
+          if (crawlResults.meta.description) {
+            const descriptionElement = document.createElement("div");
+            descriptionElement.className = "mb-4";
+            descriptionElement.innerHTML = `
+                        <h4 class="text-sm font-medium text-text-secondary mb-1">描述</h4>
+                        <p class="text-sm">${crawlResults.meta.description}</p>
+                    `;
+            metaResults.appendChild(descriptionElement);
+          }
+
+          // 添加关键词
+          if (crawlResults.meta.keywords) {
+            const keywordsElement = document.createElement("div");
+            keywordsElement.className = "mb-4";
+            keywordsElement.innerHTML = `
+                        <h4 class="text-sm font-medium text-text-secondary mb-1">关键词</h4>
+                        <div class="flex flex-wrap gap-1">
+                            ${crawlResults.meta.keywords
+                              .split(",")
+                              .map(
+                                (keyword) =>
+                                  `<span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">${keyword.trim()}</span>`
+                              )
+                              .join("")}
+                        </div>
+                    `;
+            metaResults.appendChild(keywordsElement);
+          }
+
+          // 添加语言
+          if (crawlResults.meta.language) {
+            const languageElement = document.createElement("div");
+            languageElement.className = "mb-4";
+            languageElement.innerHTML = `
+                        <h4 class="text-sm font-medium text-text-secondary mb-1">语言</h4>
+                        <p class="text-sm">${crawlResults.meta.language}</p>
+                    `;
+            metaResults.appendChild(languageElement);
+          }
+
+          // 添加元标签
+          if (
+            crawlResults.meta.metaTags &&
+            crawlResults.meta.metaTags.length > 0
+          ) {
+            const metaTagsElement = document.createElement("div");
+            metaTagsElement.className = "mt-6";
+            metaTagsElement.innerHTML = `
+                        <h4 class="text-sm font-medium text-text-secondary mb-2">元标签</h4>
+                        <div class="space-y-2">
+                            ${crawlResults.meta.metaTags
+                              .map(
+                                (tag) =>
+                                  `<div class="bg-gray-50 p-2 rounded text-xs">
+                                    <span class="font-medium">${tag.name}:</span> ${tag.content}
+                                </div>`
+                              )
+                              .join("")}
+                        </div>
+                    `;
+            metaResults.appendChild(metaTagsElement);
+          }
+        }
+
+        // 显示原始HTML
+        if (crawlResults.rawHtml) {
+          rawEmpty.classList.add("hidden");
+          rawResults.parentElement.classList.remove("hidden");
+          rawResults.textContent = crawlResults.rawHtml;
+        }
+      }
+
+      // 过滤结果
+      function filterResults() {
+        const searchTerm = searchInput.value.toLowerCase().trim();
+
+        // 如果搜索词为空，显示所有结果
+        if (!searchTerm) {
+          displayResults();
+          return;
+        }
+
+        // 获取当前活动的标签页
+        const activeTab = document
+          .querySelector('#resultTabs button[aria-selected="true"]')
+          .getAttribute("data-tab");
+
+        // 根据当前标签页过滤结果
+        switch (activeTab) {
+          case "links":
+            filterLinks(searchTerm);
+            break;
+          case "images":
+            filterImages(searchTerm);
+            break;
+          case "meta":
+            filterMeta(searchTerm);
+            break;
+          case "raw":
+            // 原始HTML不进行过滤
+            break;
+        }
+      }
+
+      // 过滤链接
+      function filterLinks(searchTerm) {
+        const filteredLinks = crawlResults.links.filter(
+          (link) =>
+            link.url.toLowerCase().includes(searchTerm) ||
+            link.text.toLowerCase().includes(searchTerm) ||
+            (link.title && link.title.toLowerCase().includes(searchTerm))
+        );
+
+        linksResults.innerHTML = "";
+
+        if (filteredLinks.length === 0) {
+          linksResults.innerHTML = `
+                    <div class="col-span-full flex justify-center items-center py-10 text-text-secondary">
+                        <p>没有找到匹配的链接</p>
+                    </div>
+                `;
+          return;
+        }
+
+        filteredLinks.forEach((link) => {
+          const linkCard = document.createElement("div");
+          linkCard.className =
+            "result-card bg-white rounded-lg shadow-card p-4 hover:shadow-card-hover";
+          linkCard.innerHTML = `
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0 mr-3 text-accent">
+                            <i class="fa fa-link text-xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-sm font-medium text-primary truncate">${highlightSearchTerm(
+                              link.text,
+                              searchTerm
+                            )}</h3>
+                            <p class="text-xs text-text-secondary mt-1 truncate">${highlightSearchTerm(
+                              link.url,
+                              searchTerm
+                            )}</p>
+                            ${
+                              link.title
+                                ? `<p class="text-xs text-text-secondary mt-1 italic">${highlightSearchTerm(
+                                    link.title,
+                                    searchTerm
+                                  )}</p>`
+                                : ""
+                            }
+                        </div>
+                    </div>
+                `;
+          linksResults.appendChild(linkCard);
+        });
+      }
+
+      // 过滤图片
+      function filterImages(searchTerm) {
+        const filteredImages = crawlResults.images.filter(
+          (image) =>
+            image.url.toLowerCase().includes(searchTerm) ||
+            (image.alt && image.alt.toLowerCase().includes(searchTerm)) ||
+            (image.title && image.title.toLowerCase().includes(searchTerm))
+        );
+
+        imagesResults.innerHTML = "";
+
+        if (filteredImages.length === 0) {
+          imagesResults.innerHTML = `
+                    <div class="col-span-full flex justify-center items-center py-10 text-text-secondary">
+                        <p>没有找到匹配的图片</p>
+                    </div>
+                `;
+          return;
+        }
+
+        filteredImages.forEach((image) => {
+          const imageCard = document.createElement("div");
+          imageCard.className =
+            "result-card bg-white rounded-lg shadow-card overflow-hidden hover:shadow-card-hover";
+          imageCard.innerHTML = `
+                    <div class="relative aspect-w-16 aspect-h-9 bg-gray-100">
+                        <img src="${image.url}" alt="${
+            image.alt
+          }" class="object-cover w-full h-40">
+                    </div>
+                    <div class="p-3">
+                        <p class="text-xs text-text-secondary truncate">${highlightSearchTerm(
+                          image.url,
+                          searchTerm
+                        )}</p>
+                        ${
+                          image.alt
+                            ? `<p class="text-xs text-text-secondary mt-1">Alt: ${highlightSearchTerm(
+                                image.alt,
+                                searchTerm
+                              )}</p>`
+                            : ""
+                        }
+                        ${
+                          image.title
+                            ? `<p class="text-xs text-text-secondary mt-1">Title: ${highlightSearchTerm(
+                                image.title,
+                                searchTerm
+                              )}</p>`
+                            : ""
+                        }
+                    </div>
+                `;
+          imagesResults.appendChild(imageCard);
+        });
+      }
+
+      // 过滤元数据
+      function filterMeta(searchTerm) {
+        // 创建元数据的文本表示
+        const metaText = JSON.stringify(
+          crawlResults.meta,
+          null,
+          2
+        ).toLowerCase();
+
+        // 检查是否包含搜索词
+        if (!metaText.includes(searchTerm)) {
+          metaResults.innerHTML = `
+                    <div class="flex justify-center items-center py-10 text-text-secondary">
+                        <p>没有找到匹配的元数据</p>
+                    </div>
+                `;
+          return;
+        }
+
+        // 如果包含搜索词，显示原始元数据
+        displayResults();
+      }
+
+      // 高亮搜索词
+      function highlightSearchTerm(text, searchTerm) {
+        if (!text || !searchTerm) {
+          return text;
+        }
+
+        const regex = new RegExp(`(${searchTerm})`, "gi");
+        return text.replace(
+          regex,
+          '<span class="bg-yellow-100 text-yellow-800">$1</span>'
+        );
+      }
+
+      // 导出JSON
+      function exportJson() {
+        const jsonData = JSON.stringify(crawlResults, null, 2);
+        const blob = new Blob([jsonData], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `crawl-results-${new Date()
+          .toISOString()
+          .slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // 复制文本
+      function copyText() {
+        // 获取当前活动的标签页
+        const activeTab = document
+          .querySelector('#resultTabs button[aria-selected="true"]')
+          .getAttribute("data-tab");
+
+        let textToCopy = "";
+
+        // 根据当前标签页获取文本
+        switch (activeTab) {
+          case "links":
+            textToCopy = crawlResults.links
+              .map((link) => `${link.text}: ${link.url}`)
+              .join("\n");
+            break;
+          case "images":
+            textToCopy = crawlResults.images
+              .map((image) => `${image.alt || "Image"}: ${image.url}`)
+              .join("\n");
+            break;
+          case "meta":
+            textToCopy = `Title: ${crawlResults.meta.title || ""}\n`;
+            textToCopy += `Description: ${
+              crawlResults.meta.description || ""
+            }\n`;
+            textToCopy += `Keywords: ${crawlResults.meta.keywords || ""}\n`;
+            textToCopy += `Language: ${crawlResults.meta.language || ""}\n`;
+            break;
+          case "raw":
+            textToCopy = crawlResults.rawHtml;
+            break;
+        }
+
+        // 复制到剪贴板
+        navigator.clipboard
+          .writeText(textToCopy)
+          .then(() => {
+            alert("文本已复制到剪贴板");
+          })
+          .catch((err) => {
+            console.error("复制失败:", err);
+            alert("复制失败，请手动复制");
+          });
+      }
+
+      // 更新进度
+      function updateProgress(percentage, message) {
+        if (percentage !== null) {
+          progressBar.style.width = `${percentage}%`;
+          progressText.textContent = `${percentage}%`;
+        }
+
+        if (message) {
+          statusText.textContent = message;
+        }
+      }
+
+      // 验证URL
+      function isValidUrl(url) {
+        try {
+          new URL(url);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      // 切换输入模式
+      function switchInputMode(mode) {
+        currentInputMode = mode;
+
+        if (mode === "single") {
+          // 切换到单个URL模式
+          singleUrlBtn.classList.remove("bg-secondary");
+          singleUrlBtn.classList.add("bg-accent");
+          batchUrlBtn.classList.remove("bg-accent");
+          batchUrlBtn.classList.add("bg-secondary");
+
+          singleUrlInput.classList.remove("hidden");
+          batchUrlInput.classList.add("hidden");
+        } else {
+          // 切换到批量URL模式
+          batchUrlBtn.classList.remove("bg-secondary");
+          batchUrlBtn.classList.add("bg-accent");
+          singleUrlBtn.classList.remove("bg-accent");
+          singleUrlBtn.classList.add("bg-secondary");
+
+          batchUrlInput.classList.remove("hidden");
+          singleUrlInput.classList.add("hidden");
+        }
+      }
+
+      // 更新URL计数
+      function updateUrlCount() {
+        const text = batchUrlsTextarea.value.trim();
+        if (!text) {
+          urlCount.textContent = "0 个URL";
+          validUrlCount.textContent = "0 个有效URL";
+          return;
+        }
+
+        const lines = text.split("\n");
+        const totalUrls = lines.filter((line) => line.trim() !== "").length;
+        const validUrls = lines.filter(
+          (line) => line.trim() !== "" && isValidUrl(line.trim())
+        ).length;
+
+        urlCount.textContent = `${totalUrls} 个URL`;
+        validUrlCount.textContent = `${validUrls} 个有效URL`;
+      }
+    </script>
+  </body>
+</html>
